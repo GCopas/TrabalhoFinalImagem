@@ -1,0 +1,5 @@
+# gerados ao compilar (mingw32-make recria)
+build/
+*.exe
+*.o
+*.d

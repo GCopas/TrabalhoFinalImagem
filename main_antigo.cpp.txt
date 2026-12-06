@@ -1,0 +1,122 @@
+#include <opencv2/opencv.hpp>
+#include <iostream>
+#include "selecao/selecao.h"
+#include "calculo/calculo.h"
+#include "cena/cena.h"
+
+using namespace cv;
+using namespace std;
+
+double lado_maximo = 900;
+ponto pf1, pf2;
+ponto v;
+ponto QueroMedirChao, QueroMedirBase, QueroMedirTopo;
+ponto AlturaConhecidaChao, AlturaConhecidaBase, AlturaConhecidaTopo;
+double alturaConhecida;
+
+bool temPf1 = false, temPf2 = false, temV = false, temReferencia = false;
+
+
+bool perguntaTocaChao(){
+    char resposta;
+    cout << "A base toca o chao? (s/n): ";
+    cin >> resposta;
+    return resposta == 's' || resposta == 'S';
+}
+
+void desenhaHorizonte(){
+    double dx = pf2.x - pf1.x, dy = pf2.y - pf1.y;
+    line(imagem, Point(pf1.x - 10*dx, pf1.y - 10*dy),
+                 Point(pf1.x + 10*dx, pf1.y + 10*dy), Scalar(0, 165, 255), 2);
+    imshow("Foto", imagem);
+}
+
+
+int main(){
+    imagem = imread("F:/UFRGS/PROC IMAGENS/TrabFinal/RibasMetric.jpg");
+    if(imagem.empty()){
+        cout << "Não consegui abrir imagem\n";
+        return 1;
+    }
+    int lado_maior = max(imagem.cols,imagem.rows);
+    if(lado_maior > lado_maximo){
+        double fator_de_correcao = (double)lado_maximo/lado_maior;
+        resize(imagem,imagem, Size(),fator_de_correcao,fator_de_correcao,INTER_AREA);
+    }
+
+    namedWindow("Foto");
+    imshow("Foto",imagem);
+
+    cout << "1: pf1 | 2: pf2 | 3: v | 4: referencia | 5: medir | q: sair\n";
+
+    while(true){
+        int tecla = waitKey();
+        if(tecla == 'q'){
+            break;
+        }
+        if(tecla == '1'){
+            cout << "Clique 2 pontos numa borda horizontal e 2 noutra paralela\n";
+            pf1 = pontoDeFuga();
+            temPf1 = true;
+            cout << "pf1: " << pf1.x << ", " << pf1.y << endl;
+            if(temPf2) desenhaHorizonte();
+        }
+        if(tecla == '2'){
+            cout << "Clique 2 bordas horizontais na outra direcao (2 pontos cada)\n";
+            pf2 = pontoDeFuga();
+            temPf2 = true;
+            cout << "pf2: " << pf2.x << ", " << pf2.y << endl;
+            if(temPf1) desenhaHorizonte();
+        }
+        if(tecla == '3'){
+            cout << "Clique 2 bordas verticais (2 pontos cada)\n";
+            v = pontoDeFuga();
+            temV = true;
+            cout << "v: " << v.x << ", " << v.y << endl;
+        }
+        if(tecla == '4'){
+            bool tocaChao = perguntaTocaChao();
+            if(!tocaChao){
+                cout << "Clique o ponto do chao logo abaixo da referencia\n";
+                AlturaConhecidaChao = pegaPonto();
+            }
+            cout << "Clique a base e depois o topo da referencia\n";
+            AlturaConhecidaBase = pegaPonto();
+            AlturaConhecidaTopo = pegaPonto();
+            if(tocaChao)
+                AlturaConhecidaChao = AlturaConhecidaBase;
+
+            cout << "digite a altura da referencia (base ate topo, em metros): ";
+            cin >> alturaConhecida;
+            temReferencia = true;
+            cout << "Ok. Clique na janela da foto antes de apertar a proxima tecla.\n";
+        }
+        if(tecla == '5'){
+            if(!temPf1 || !temPf2 || !temV || !temReferencia){
+                cout << "Falta fazer antes:";
+                if(!temPf1) cout << " 1";
+                if(!temPf2) cout << " 2";
+                if(!temV) cout << " 3";
+                if(!temReferencia) cout << " 4";
+                cout << endl;
+                continue;
+            }
+            bool tocaChao = perguntaTocaChao();
+            if(!tocaChao){
+                cout << "Clique o ponto do chao logo abaixo do objeto\n";
+                QueroMedirChao = pegaPonto();
+            }
+            cout << "Clique a base e depois o topo do que quer medir\n";
+            QueroMedirBase = pegaPonto();
+            QueroMedirTopo = pegaPonto();
+            if(tocaChao)
+                QueroMedirChao = QueroMedirBase;
+
+            double alturaCalculada = calculaAltura(QueroMedirChao, QueroMedirBase, QueroMedirTopo,
+                                                   AlturaConhecidaChao, AlturaConhecidaBase, AlturaConhecidaTopo, alturaConhecida,
+                                                   pf1, pf2, v);
+            cout << "Altura: " << alturaCalculada << " m" << endl;
+        }
+    }
+    return 0;
+}
